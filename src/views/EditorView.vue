@@ -30,22 +30,44 @@
         @delete-node="deleteNode($event)"
       />
     </div>
+
+    <!-- 需求描述弹窗 -->
+    <Teleport to="body">
+      <div v-if="showDocModal" class="modal-overlay" @click.self="showDocModal = false">
+        <div class="modal-box">
+          <div class="modal-header">
+            <span class="modal-title">需求描述文档</span>
+            <button class="modal-close" @click="showDocModal = false">×</button>
+          </div>
+          <div class="modal-body">
+            <textarea ref="docTextareaRef" class="doc-textarea" :value="docContent" readonly spellcheck="false" />
+          </div>
+          <div class="modal-footer">
+            <span v-if="copyTip" class="copy-tip">{{ copyTip }}</span>
+            <button class="btn-modal copy" @click="copyDoc">复制全部</button>
+            <button class="btn-modal download" @click="downloadDocFile">下载 .md</button>
+            <button class="btn-modal" @click="showDocModal = false">关闭</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, nextTick } from 'vue'
 import ComponentBar from '@/components/ComponentBar.vue'
 import PreviewContainer from '@/components/PreviewContainer.vue'
 import EditorPanel from '@/components/EditorPanel.vue'
 import type { DesignSchema, ComponentNode, PageConfig } from '@/core/types'
 import { downloadJson, saveToLocalStorage, loadFromLocalStorage } from '@/core/export-json'
-import { downloadDoc } from '@/core/export-doc'
+import { generateRequirementDoc, downloadDoc } from '@/core/export-doc'
 
 const defaultPage: PageConfig = {
   title: '未命名页面',
   projectType: 'web',
   layoutMode: 'flex',
+  flexDirection: 'column',
   apis: [],
   tabs: [],
   lists: []
@@ -96,8 +118,36 @@ function handleSave() {
   downloadJson(schema)
 }
 
+// ---- 需求描述弹窗 ----
+const showDocModal = ref(false)
+const docContent = ref('')
+const docTextareaRef = ref<HTMLTextAreaElement | null>(null)
+const copyTip = ref('')
+
 function handleGenerateDoc() {
   saveToLocalStorage(schema)
+  docContent.value = generateRequirementDoc(schema)
+  showDocModal.value = true
+  nextTick(() => {
+    docTextareaRef.value?.focus()
+  })
+}
+
+async function copyDoc() {
+  try {
+    await navigator.clipboard.writeText(docContent.value)
+    copyTip.value = '已复制！'
+    setTimeout(() => { copyTip.value = '' }, 2000)
+  } catch {
+    // 降级：选中 textarea 内容
+    docTextareaRef.value?.select()
+    document.execCommand('copy')
+    copyTip.value = '已复制！'
+    setTimeout(() => { copyTip.value = '' }, 2000)
+  }
+}
+
+function downloadDocFile() {
   downloadDoc(schema)
 }
 </script>
@@ -108,6 +158,7 @@ function handleGenerateDoc() {
   flex-direction: column;
   height: 100vh;
 }
+
 .top-bar {
   display: flex;
   align-items: center;
@@ -116,16 +167,20 @@ function handleGenerateDoc() {
   height: 52px;
   background: #001529;
   color: #fff;
+  flex-shrink: 0;
 }
+
 .title {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
 }
+
 .actions {
   display: flex;
   gap: 8px;
 }
+
 .btn {
   padding: 6px 14px;
   font-size: 13px;
@@ -135,19 +190,146 @@ function handleGenerateDoc() {
   color: #fff;
   cursor: pointer;
 }
+
 .btn:hover {
   background: rgba(255,255,255,0.1);
 }
+
 .btn.primary {
   background: #1890ff;
   border-color: #1890ff;
 }
+
 .btn.primary:hover {
   background: #40a9ff;
 }
+
 .main {
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+/* 弹窗样式 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-box {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  width: 720px;
+  max-width: 95vw;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+  color: #999;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.modal-close:hover {
+  color: #333;
+}
+
+.modal-body {
+  flex: 1;
+  overflow: hidden;
+  padding: 12px 20px;
+}
+
+.doc-textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  resize: none;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 12px;
+  font-size: 13px;
+  font-family: 'Menlo', 'Monaco', 'Consolas', monospace;
+  line-height: 1.6;
+  color: #333;
+  background: #fafafa;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.copy-tip {
+  font-size: 12px;
+  color: #52c41a;
+  margin-right: auto;
+}
+
+.btn-modal {
+  padding: 6px 16px;
+  font-size: 13px;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid #ddd;
+  background: #fff;
+  color: #333;
+}
+
+.btn-modal:hover {
+  background: #f5f5f5;
+}
+
+.btn-modal.copy {
+  background: #1890ff;
+  color: #fff;
+  border-color: #1890ff;
+}
+
+.btn-modal.copy:hover {
+  background: #40a9ff;
+}
+
+.btn-modal.download {
+  background: #52c41a;
+  color: #fff;
+  border-color: #52c41a;
+}
+
+.btn-modal.download:hover {
+  background: #73d13d;
 }
 </style>

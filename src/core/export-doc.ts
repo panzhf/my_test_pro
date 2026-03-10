@@ -16,9 +16,17 @@ function componentTreeToMarkdown(nodes: ComponentNode[], indent = 0): string {
       const tag = (node.data?.tagName as string) || node.type
       const attrs = Object.entries(node.data || {})
         .filter(([k]) => !['style', 'children'].includes(k) && node.data?.[k] !== undefined && node.data?.[k] !== '')
-        .map(([k, v]) => `${k}="${v}"`)
+        .map(([k, v]) => {
+          // base64 图片数据截断，避免文档过长
+          const val = String(v)
+          if (k === 'src' && val.startsWith('data:')) return `${k}="[上传图片]"`
+          return `${k}="${val}"`
+        })
         .join(' ')
-      let line = `${prefix}- **${node.name}** (\`${tag}\`) ${attrs ? ` ${attrs}` : ''}`
+      const layoutInfo = node.layout && Object.keys(node.layout).length > 0
+        ? ` 布局: { ${Object.entries(node.layout).map(([k, v]) => `${k}: ${v}`).join(', ')} }`
+        : ''
+      let line = `${prefix}- **${node.name}** (\`${tag}\`)${attrs ? ` ${attrs}` : ''}${layoutInfo}`
       if (node.children?.length) {
         line += '\n' + componentTreeToMarkdown(node.children, indent + 1)
       }
@@ -46,6 +54,13 @@ export function generateRequirementDoc(schema: DesignSchema): string {
   lines.push(`- 布局模式：**${page.layoutMode}**`)
   lines.push(`- ${layoutDesc(page.layoutMode)}`)
   if (page.title) lines.push(`- 页面标题：${page.title}`)
+  if (page.layoutMode === 'flex') {
+    if (page.flexDirection) lines.push(`- 排列方向：${page.flexDirection}`)
+    if (page.flexWrap && page.flexWrap !== 'nowrap') lines.push(`- 换行：${page.flexWrap}`)
+    if (page.gap) lines.push(`- 间距：${page.gap}`)
+    if (page.alignItems) lines.push(`- alignItems：${page.alignItems}`)
+    if (page.justifyContent) lines.push(`- justifyContent：${page.justifyContent}`)
+  }
   lines.push('')
 
   lines.push('## 3. 组件结构（自上而下）')

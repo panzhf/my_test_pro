@@ -13,6 +13,8 @@ export interface ComponentNode {
   data: Record<string, unknown>
   /** 子节点（容器类组件） */
   children?: ComponentNode[]
+  /** 外层 wrapper div 的布局样式（width/flex/margin/padding 等） */
+  layout?: Record<string, string>
 }
 
 /** 页面接口配置 */
@@ -44,6 +46,16 @@ export interface PageConfig {
   layoutMode: LayoutMode
   /** 页面样式等 */
   style?: Record<string, string>
+  /** Flex 主轴方向（仅 flex 模式有效） */
+  flexDirection?: 'row' | 'column' | 'row-reverse' | 'column-reverse'
+  /** Flex 换行 */
+  flexWrap?: 'wrap' | 'nowrap' | 'wrap-reverse'
+  /** 元素间距 */
+  gap?: string
+  /** 交叉轴对齐 */
+  alignItems?: string
+  /** 主轴对齐 */
+  justifyContent?: string
   apis?: ApiConfig[]
   tabs?: TabConfig[]
   lists?: ListConfig[]
